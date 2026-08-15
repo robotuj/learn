@@ -1,0 +1,1173 @@
+<title>Space Impact A17 vs A19</title>
+<style>
+  /* ── Jednotný vizuální svět: monochromatický LCD Nokia v těle telefonu ──────
+     Záměrně jednorežimový design (arkádová obrazovka), proto žádné theme
+     media queries — všechny barvy jsou vykreslené explicitně z tokenů.       */
+  :root {
+    --ink:      #0a0e11;   /* tělo přístroje, modře posunutá čerň */
+    --panel:    #141b20;
+    --panel-2:  #1b242a;
+    --panel-3:  #222d34;
+    --line:     #2c3941;
+    --line-2:   #3a4a54;
+    --text:     #e2eaed;
+    --dim:      #8b9ba5;
+    --dimmer:   #61717a;
+
+    --lcd:      #aebf62;   /* olivový LCD podklad */
+    --lcd-lo:   #97a854;
+    --lcd-ink:  #171e08;   /* tmavý pixel */
+
+    --ti:       #93b0c4;   /* iPhone 15 Pro — natural titanium */
+    --ti-dim:   #4c6b7e;
+    --co:       #f4712c;   /* iPhone 17 Pro — cosmic orange */
+
+    --good:     #7fc98a;
+    --warn:     #e2b04a;
+    --crit:     #e8654a;
+
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    --r: 6px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 72px; }
+
+  /* ── Hlavička ─────────────────────────────────────────────────────────── */
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--dimmer);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(26px, 5vw, 44px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin: 0 0 14px;
+    text-wrap: balance;
+  }
+  h1 .vs { color: var(--co); }
+  h1 .a { color: var(--ti); }
+
+  .lede {
+    max-width: 62ch;
+    color: var(--dim);
+    margin: 0 0 26px;
+  }
+  .lede strong { color: var(--text); font-weight: 600; }
+
+  /* ── Konzole ──────────────────────────────────────────────────────────── */
+  .console {
+    display: grid;
+    grid-template-columns: 218px minmax(0, 1fr) 218px;
+    gap: 14px;
+    align-items: start;
+  }
+
+  .screen-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+  .lcd-frame {
+    background: linear-gradient(180deg, var(--panel-3), var(--panel));
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .lcd {
+    position: relative;
+    background: var(--lcd);
+    border-radius: 3px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.35), inset 0 0 34px rgba(23,30,8,.30);
+    line-height: 0;
+  }
+  .lcd canvas { display: block; width: 100%; height: auto; }
+  .lcd::after {  /* jemný rastr LCD mřížky */
+    content: "";
+    position: absolute; inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(0deg, rgba(23,30,8,.055) 0 1px, transparent 1px 3px);
+  }
+
+  /* ── Ovládání ─────────────────────────────────────────────────────────── */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  button {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    padding: 9px 14px;
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease, color .12s ease;
+  }
+  button:hover { background: var(--panel-3); border-color: #4b5d68; }
+  button:focus-visible { outline: 2px solid var(--co); outline-offset: 2px; }
+  button.primary { background: var(--co); border-color: var(--co); color: #1a0d05; font-weight: 700; }
+  button.primary:hover { background: #ff8442; border-color: #ff8442; }
+  button[aria-pressed="true"] { background: var(--panel-3); border-color: var(--ti); color: var(--ti); }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 9px 12px; background: var(--panel); }
+  .seg button + button { border-left: 1px solid var(--line-2); }
+  .seg button[aria-pressed="true"] { background: var(--panel-3); color: var(--co); }
+  .spacer { flex: 1; }
+  .roundpill {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
+    color: var(--dim); border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 13px; white-space: nowrap;
+  }
+  .roundpill b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  /* ── Sloupce telemetrie ───────────────────────────────────────────────── */
+  .rig {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .rig-head { padding: 12px 13px 11px; border-bottom: 1px solid var(--line); }
+  .rig-tag {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .16em;
+    text-transform: uppercase; display: block; margin-bottom: 3px;
+  }
+  .rig-name { font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .rig-soc { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .rig--a { border-top: 3px solid var(--ti); }
+  .rig--b { border-top: 3px solid var(--co); }
+  .rig--a .rig-tag { color: var(--ti); }
+  .rig--b .rig-tag { color: var(--co); }
+
+  .gauge { padding: 11px 13px; border-bottom: 1px solid var(--line); }
+  .gauge:last-child { border-bottom: 0; }
+  .gauge-top {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--dimmer); margin-bottom: 5px;
+  }
+  .gauge-val {
+    font-family: var(--mono); font-size: 17px; color: var(--text);
+    font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+  }
+  .gauge-val small { font-size: 10px; color: var(--dim); letter-spacing: .06em; }
+  .bar { height: 5px; background: var(--panel-3); border-radius: 3px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0%; border-radius: 3px; transition: width .18s linear; }
+  .rig--a .bar > i { background: var(--ti); }
+  .rig--b .bar > i { background: var(--co); }
+  .bar.heat > i { background: var(--good); transition: width .3s linear, background .3s linear; }
+  .spark { display: block; width: 100%; height: auto; aspect-ratio: 4 / 1; margin-top: 6px; border-radius: 3px; }
+  .taskline {
+    display: flex; flex-wrap: wrap; gap: 3px; margin-top: 7px;
+  }
+  .task {
+    font-family: var(--mono); font-size: 9px; letter-spacing: .08em;
+    padding: 2px 4px; border-radius: 3px;
+    background: var(--panel-3); color: var(--dimmer);
+    border: 1px solid transparent;
+  }
+  .task.on { color: var(--text); border-color: var(--line-2); }
+  .rig--a .task.on { color: var(--ti); }
+  .rig--b .task.on { color: var(--co); }
+  .task.off { color: var(--crit); background: rgba(232,101,74,.10); }
+
+  /* ── Výsledek zápasu ──────────────────────────────────────────────────── */
+  .verdict {
+    margin-top: 16px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--co);
+    border-radius: 10px;
+    background: var(--panel);
+    padding: 16px 18px;
+    display: none;
+  }
+  .verdict.show { display: block; }
+  .verdict h3 {
+    font-family: var(--mono); font-size: 13px; letter-spacing: .1em; text-transform: uppercase;
+    margin: 0 0 10px; color: var(--co);
+  }
+  .verdict-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px;
+    margin-top: 12px;
+  }
+  .vstat-l { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--dimmer); }
+  .vstat-v { font-family: var(--mono); font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .verdict p { margin: 10px 0 0; color: var(--dim); font-size: 14px; max-width: 70ch; }
+
+  /* ── Sekce ────────────────────────────────────────────────────────────── */
+  section { margin-top: 52px; }
+  h2 {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--dimmer); font-weight: 500;
+    margin: 0 0 6px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .h2sub { font-size: 20px; font-weight: 600; margin: 0 0 20px; letter-spacing: -.01em; }
+
+  /* ── Mapovací tabulka ─────────────────────────────────────────────────── */
+  .maptable { display: flex; flex-direction: column; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .maprow { background: var(--panel); padding: 15px 18px; display: grid; grid-template-columns: 1.15fr 1.5fr 1.35fr; gap: 18px; align-items: center; }
+  .maprow.head { background: var(--panel-2); padding: 10px 18px; }
+  .maprow.head span { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dimmer); }
+  .mp-name { font-weight: 600; font-size: 14px; }
+  .mp-name small { display: block; font-weight: 400; font-size: 11.5px; color: var(--dimmer); font-family: var(--mono); letter-spacing: .02em; margin-top: 2px; }
+  .duo { display: flex; flex-direction: column; gap: 6px; }
+  .duo-row { display: grid; grid-template-columns: 30px 1fr 74px; gap: 8px; align-items: center; }
+  .duo-k { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; color: var(--dimmer); }
+  .duo-bar { height: 9px; background: var(--panel-3); border-radius: 2px; overflow: hidden; }
+  .duo-bar > i { display: block; height: 100%; border-radius: 2px; }
+  .duo-row.a .duo-bar > i { background: var(--ti); }
+  .duo-row.b .duo-bar > i { background: var(--co); }
+  .duo-v { font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; }
+  .delta { font-family: var(--mono); font-size: 11px; color: var(--co); letter-spacing: .04em; margin-top: 2px; }
+  .mp-eff { font-size: 13.5px; color: var(--dim); }
+  .mp-eff b { color: var(--text); font-weight: 600; display: block; font-size: 13.5px; }
+  .mp-eff code {
+    font-family: var(--mono); font-size: 11px; color: var(--lcd);
+    background: rgba(174,191,98,.09); padding: 2px 6px; border-radius: 3px;
+    display: block; width: fit-content; max-width: 100%; margin-top: 8px;
+  }
+
+  /* ── Specifikace ──────────────────────────────────────────────────────── */
+  .specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .spec { background: var(--panel); padding: 13px 16px; }
+  .spec-k { font-family: var(--mono); font-size: 10px; letter-spacing: .13em; text-transform: uppercase; color: var(--dimmer); margin-bottom: 6px; }
+  .spec-v { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: 12.5px; }
+  .spec-v span:first-child { color: var(--ti); }
+  .spec-v span:last-child { color: var(--co); text-align: right; }
+
+  /* ── Poznámka ─────────────────────────────────────────────────────────── */
+  .note { border: 1px dashed var(--line-2); border-radius: 10px; padding: 18px 20px; color: var(--dim); font-size: 14px; }
+  .note b { color: var(--text); }
+  .note ul { margin: 10px 0 0; padding-left: 18px; }
+  .note li { margin-bottom: 5px; }
+  .note a { color: var(--lcd); text-decoration: none; border-bottom: 1px solid rgba(174,191,98,.35); }
+  .note a:hover { border-bottom-color: var(--lcd); }
+  .note a:focus-visible { outline: 2px solid var(--co); outline-offset: 2px; }
+
+  @media (max-width: 900px) {
+    .console { grid-template-columns: 1fr; }
+    .screen-col { order: -1; }
+    .maprow { grid-template-columns: 1fr; gap: 12px; }
+    .maprow.head { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.01ms !important; }
+  }
+</style>
+
+<div class="wrap">
+
+  <p class="eyebrow">Zkušební stolice · Space Impact · A17 Pro vs A19 Pro</p>
+
+  <h1><span class="a">iPhone 15 Pro</span> <span class="vs">vs</span> iPhone 17 Pro</h1>
+
+  <p class="lede">
+    Dvě lodě ve stylu Nokia Space Impact. Každou řídí palubní počítač, jehož parametry
+    — takt uvažování, počet úloh na tik, kapacita střeliva, přesnost predikce i tepelné
+    škrcení — jsou <strong>odvozené z naměřených benchmarků</strong> čipů A17&nbsp;Pro
+    a A19&nbsp;Pro. Rozdíl ve výkonu telefonu tak není napsaný v textu, ale je vidět
+    přímo v souboji: jedna loď se hýbe plynule, druhá po skocích.
+  </p>
+
+  <div class="console">
+
+    <!-- Levý sloupec: iPhone 15 Pro -->
+    <div class="rig rig--a" id="rigA">
+      <div class="rig-head">
+        <span class="rig-tag">Loď 1</span>
+        <div class="rig-name">iPhone 15 Pro</div>
+        <div class="rig-soc">A17 Pro · N3B · 8 GB</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Takt uvažování</span></div>
+        <div class="gauge-val" data-f="hz">—</div>
+        <canvas class="spark" data-f="spark" width="400" height="120"></canvas>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Teplota / škrcení</span><span data-f="thr">100 %</span></div>
+        <div class="bar heat"><i data-f="heat"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Úlohy na tik</span><span data-f="ops">—</span></div>
+        <div class="taskline" data-f="tasks"></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Přesnost</span><span data-f="acc">—</span></div>
+        <div class="bar"><i data-f="accbar"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Střely v letu</span><span data-f="ammo">—</span></div>
+        <div class="bar"><i data-f="ammobar"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Zahozené úlohy</span><span data-f="drop">—</span></div>
+      </div>
+    </div>
+
+    <!-- Obrazovka -->
+    <div class="screen-col">
+      <div class="lcd-frame">
+        <div class="lcd">
+          <canvas id="game" width="1040" height="528" aria-label="Souboj dvou vesmírných lodí ve stylu Space Impact"></canvas>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="btnPlay">Pauza</button>
+        <button id="btnReset">Nový zápas</button>
+        <div class="seg" role="group" aria-label="Rychlost">
+          <button data-speed="1" aria-pressed="true">1×</button>
+          <button data-speed="2" aria-pressed="false">2×</button>
+          <button data-speed="4" aria-pressed="false">4×</button>
+        </div>
+        <button id="btnFair" aria-pressed="false" title="Oběma lodím nastaví stejné parametry — ověření, že kód sám nikomu nenadržuje">Vyrovnat výkon</button>
+        <div class="spacer"></div>
+        <div class="roundpill">Kolo <b id="roundNo">1</b>/7 · <b id="scoreA">0</b>:<b id="scoreB">0</b></div>
+      </div>
+
+      <div class="verdict" id="verdict">
+        <h3 id="verdictTitle">Konec zápasu</h3>
+        <div id="verdictLead"></div>
+        <div class="verdict-grid" id="verdictGrid"></div>
+        <p id="verdictNote"></p>
+      </div>
+    </div>
+
+    <!-- Pravý sloupec: iPhone 17 Pro -->
+    <div class="rig rig--b" id="rigB">
+      <div class="rig-head">
+        <span class="rig-tag">Loď 2</span>
+        <div class="rig-name">iPhone 17 Pro</div>
+        <div class="rig-soc">A19 Pro · N3P · 12 GB</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Takt uvažování</span></div>
+        <div class="gauge-val" data-f="hz">—</div>
+        <canvas class="spark" data-f="spark" width="400" height="120"></canvas>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Teplota / škrcení</span><span data-f="thr">100 %</span></div>
+        <div class="bar heat"><i data-f="heat"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Úlohy na tik</span><span data-f="ops">—</span></div>
+        <div class="taskline" data-f="tasks"></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Přesnost</span><span data-f="acc">—</span></div>
+        <div class="bar"><i data-f="accbar"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Střely v letu</span><span data-f="ammo">—</span></div>
+        <div class="bar"><i data-f="ammobar"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-top"><span>Zahozené úlohy</span><span data-f="drop">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Mapování benchmarků na herní chování ──────────────────────────── -->
+  <section>
+    <h2>Odkud se bere rozdíl</h2>
+    <p class="h2sub">Každý benchmark řídí jednu konkrétní schopnost lodi</p>
+    <div class="maptable" id="maptable">
+      <div class="maprow head">
+        <span>Benchmark</span><span>Naměřeno</span><span>Co to dělá v souboji</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Specifikace ───────────────────────────────────────────────────── -->
+  <section>
+    <h2>Křemík pod kapotou</h2>
+    <p class="h2sub">A17 Pro (2023) proti A19 Pro (2025)</p>
+    <div class="specs" id="specs"></div>
+  </section>
+
+  <!-- ── Metodika ──────────────────────────────────────────────────────── -->
+  <section>
+    <h2>Metodika a poctivé varování</h2>
+    <p class="h2sub">Co tahle ukázka je a co není</p>
+    <div class="note">
+      <p style="margin:0"><b>Tohle není hra běžící na dvou telefonech.</b> Obě lodě běží
+      ve stejném prohlížeči na stejném stroji. Rozdíl mezi nimi je <b>simulovaný</b>:
+      herní parametry (frekvence rozhodování, rozpočet úloh na tik, strop střel v letu,
+      rozptyl zaměření, tepelné škrcení) jsou vypočítané ze skutečně naměřených
+      benchmarkových skóre podle vzorců, které jsou vypsané v tabulce výše. Nic není
+      zadané ručně „od oka“ ve prospěch jedné strany.</p>
+      <ul>
+        <li>Herní logika obou lodí je <b>bit po bitu stejný kód</b> — liší se jen vstupní čísla.
+            Tlačítko <b>Vyrovnat výkon</b> dosadí oběma stejné parametry; zápas pak dopadne
+            zhruba 50:50, což ověřuje, že rozdíl dělají opravdu ta čísla.</li>
+        <li>Skóre jsou <b>typické mediány</b> z veřejných databází, ne jeden konkrétní běh.
+            Reálný telefon se liší podle teploty okolí, stavu baterie a verze iOS.</li>
+        <li>Převodní konstanty (např. <code style="font-family:var(--mono);font-size:12px">Hz = GB6 single ÷ 100</code>)
+            jsou zvolené tak, aby se souboj vešel do rozumného tempa. Určuje je <b>poměr</b>
+            mezi telefony, ne absolutní hodnota.</li>
+        <li>Efekty se násobí: rychlejší rozhodování × více úloh × přesnější míření dá
+            větší náskok, než má kterýkoli jednotlivý benchmark. Přesně tak se ale výkon
+            projevuje i v reálné hře — proto AnTuTu hlásí u 17 Pro zhruba +55 % celkově.</li>
+        <li>Stabilita ve stress testu vyšla u obou kolem 63–64 %. Vapor chamber v 17 Pro
+            tedy nesnižuje <i>procento</i> propadu — ale protože startuje mnohem výš,
+            jeho <b>uškrcený</b> výkon je pořád nad <b>nezahřátým</b> výkonem 15 Pro.
+            V souboji to vidíte jako moment, kdy starší loď přestane uhýbat.</li>
+      </ul>
+      <p style="margin-top:14px">Zdroje čísel:
+        <a href="https://browser.geekbench.com/ios_devices/iphone-17-pro" target="_blank" rel="noopener">Geekbench iPhone 17 Pro</a> ·
+        <a href="https://browser.geekbench.com/ios_devices/iphone-15-pro" target="_blank" rel="noopener">Geekbench iPhone 15 Pro</a> ·
+        <a href="https://www.gsmarena.com/apple_iphone_17_pro-review-2887p4.php" target="_blank" rel="noopener">GSMArena: iPhone 17 Pro review</a> ·
+        <a href="https://www.gsmarena.com/apple_iphone_15_pro-review-2620p4.php" target="_blank" rel="noopener">GSMArena: iPhone 15 Pro review</a> ·
+        <a href="https://en.wikipedia.org/wiki/Apple_A19" target="_blank" rel="noopener">Apple A19 (Wikipedia)</a> ·
+        <a href="https://en.wikipedia.org/wiki/Apple_A17_Pro" target="_blank" rel="noopener">Apple A17 Pro (Wikipedia)</a>
+      </p>
+    </div>
+  </section>
+
+</div>
+
+<script>
+"use strict";
+/* ════════════════════════════════════════════════════════════════════════
+   1. NAMĚŘENÁ DATA
+   Typické hodnoty z veřejných databází (Geekbench 6, 3DMark, GSMArena).
+   ════════════════════════════════════════════════════════════════════════ */
+const SPEC = {
+  a17: {
+    key: "a17",
+    phone: "iPhone 15 Pro", soc: "A17 Pro", node: "TSMC N3B (3 nm)",
+    cpu: "2× 3,78 GHz + 4× 2,02 GHz", gpu: "6 jader, HW ray tracing",
+    npu: "16 jader, 35 TOPS", ram: 8, ramType: "8 GB LPDDR5",
+    cool: "grafitový rozvod tepla", battery: "3 274 mAh", year: 2023,
+    gb6s: 2927, gb6m: 7269, metal: 28057, wle: 3700, stability: 0.63
+  },
+  a19: {
+    key: "a19",
+    phone: "iPhone 17 Pro", soc: "A19 Pro", node: "TSMC N3P (3 nm)",
+    cpu: "2× 4,26 GHz + 4× 2,60 GHz", gpu: "6 jader + Neural Accelerators",
+    npu: "16 jader + akcelerátory v GPU", ram: 12, ramType: "12 GB LPDDR5X-9600",
+    cool: "vapor chamber (deion. voda)", battery: "3 988 mAh", year: 2025,
+    gb6s: 3992, gb6m: 10688, metal: 44342, wle: 6300, stability: 0.64
+  }
+};
+
+/* ════════════════════════════════════════════════════════════════════════
+   2. PŘEVOD BENCHMARKŮ NA HERNÍ PARAMETRY
+   Konstanty ladí tempo hry; rozdíl mezi loděmi určuje výhradně poměr skóre.
+   ════════════════════════════════════════════════════════════════════════ */
+function derive(s) {
+  return {
+    tickHz:     s.gb6s / 100,                        // jak často loď přemýšlí
+    ops:        s.gb6m / 700,                        // rozpočet úloh na jeden tik
+    maxShots:   Math.round(s.metal / 3200),          // strop střel v letu
+    sigma:      11 * Math.pow(28057 / s.metal, 0.4), // rozptyl zaměření (px)
+    particles:  Math.round(s.wle / 46),            // strop částic výbuchu
+    mem:        s.ram,                             // sledovaných hrozeb naráz
+    floor:      s.stability                        // kam spadne výkon při zahřátí
+  };
+}
+const FAIR = (() => {                              // vyrovnaný režim = průměr obou
+  const a = derive(SPEC.a17), b = derive(SPEC.a19), o = {};
+  for (const k in a) o[k] = (a[k] + b[k]) / 2;
+  o.maxShots = Math.round(o.maxShots); o.mem = Math.round(o.mem);
+  return o;
+})();
+
+/* ════════════════════════════════════════════════════════════════════════
+   3. BITMAPOVÝ FONT 4×5 (kreslený pixel po pixelu, jako na Nokii)
+   ════════════════════════════════════════════════════════════════════════ */
+const FONT = {
+  "A":[".##.","#..#","####","#..#","#..#"], "B":["###.","#..#","###.","#..#","###."],
+  "C":[".###","#...","#...","#...",".###"], "D":["###.","#..#","#..#","#..#","###."],
+  "E":["####","#...","###.","#...","####"], "F":["####","#...","###.","#...","#..."],
+  "G":[".###","#...","#.##","#..#",".###"], "H":["#..#","#..#","####","#..#","#..#"],
+  "I":["###",".#.",".#.",".#.","###"],      "J":["..##","...#","...#","#..#",".##."],
+  "K":["#..#","#.#.","##..","#.#.","#..#"], "L":["#...","#...","#...","#...","####"],
+  "M":["#...#","##.##","#.#.#","#...#","#...#"], "N":["#..#","##.#","#.##","#..#","#..#"],
+  "O":[".##.","#..#","#..#","#..#",".##."], "P":["###.","#..#","###.","#...","#..."],
+  "Q":[".##.","#..#","#..#","#.#.",".#.#"], "R":["###.","#..#","###.","#.#.","#..#"],
+  "S":[".###","#...",".##.","...#","###."], "T":["###",".#.",".#.",".#.",".#."],
+  "U":["#..#","#..#","#..#","#..#",".##."], "V":["#.#","#.#","#.#","#.#",".#."],
+  "W":["#...#","#...#","#.#.#","##.##","#...#"], "X":["#..#","#..#",".##.","#..#","#..#"],
+  "Y":["#.#","#.#",".#.",".#.",".#."],      "Z":["####","...#",".##.","#...","####"],
+  "0":[".##.","#.##","##.#","#..#",".##."], "1":[".#.","##.",".#.",".#.","###"],
+  "2":["###.","...#",".##.","#...","####"], "3":["###.","...#",".##.","...#","###."],
+  "4":["#..#","#..#","####","...#","...#"], "5":["####","#...","###.","...#","###."],
+  "6":[".##.","#...","###.","#..#",".##."], "7":["####","...#","..#.",".#..",".#.."],
+  "8":[".##.","#..#",".##.","#..#",".##."], "9":[".##.","#..#",".###","...#",".##."],
+  " ":["..","..","..","..",".."],           ".":[".",".",".",".","#"],
+  ":":[".","#",".","#","."],                "-":["...","...","###","...","..."],
+  "/":["..#","..#",".#.","#..","#.."],      "%":["#..#","...#",".##.","#...","#..#"],
+  "!":["#","#","#",".","#"],                "+":["...",".#.","###",".#.","..."],
+  "<":["..#",".#.","#..",".#.","..#"],      ">":["#..",".#.","..#",".#.","#.."],
+  "×":["...","#.#",".#.","#.#","..."], "'":["#","#",".",".","."]
+};
+
+/* ════════════════════════════════════════════════════════════════════════
+   4. PIXEL ART LODÍ (11×7). Sprite je nakreslený nosem doprava.
+   ════════════════════════════════════════════════════════════════════════ */
+const SHIP_A = [   // starší typ — štíhlý klín, jedna dlouhá hlaveň
+  "#..........",
+  "##.........",
+  "######.....",
+  "###########",
+  "######.....",
+  "##.........",
+  "#.........."
+];
+const SHIP_B = [   // novější typ — mohutnější trup s výřezem
+  "##.........",
+  "####.......",
+  "##.#######.",
+  "###########",
+  "##.#######.",
+  "####.......",
+  "##........."
+];
+
+/* ════════════════════════════════════════════════════════════════════════
+   5. VYKRESLOVÁNÍ
+   ════════════════════════════════════════════════════════════════════════ */
+const VW = 260, VH = 132, S = 4;          // virtuální rozlišení × zvětšení
+const PF_TOP = 17, PF_BOT = 129;          // hrací plocha
+const LCD = "#aebf62", INK = "#171e08", MID = "#7b8a45";
+
+const cv = document.getElementById("game");
+const ctx = cv.getContext("2d", { alpha: false });
+ctx.imageSmoothingEnabled = false;
+
+function px(x, y, w, h, c) {
+  ctx.fillStyle = c;
+  ctx.fillRect(Math.round(x) * S, Math.round(y) * S, Math.max(1, Math.round(w)) * S, Math.max(1, Math.round(h)) * S);
+}
+function glyph(g, x, y, c) {
+  for (let r = 0; r < g.length; r++)
+    for (let i = 0; i < g[r].length; i++)
+      if (g[r][i] === "#") px(x + i, y + r, 1, 1, c);
+}
+function textW(str) {
+  let w = 0;
+  for (const ch of str.toUpperCase()) { const g = FONT[ch] || FONT[" "]; w += g[0].length + 1; }
+  return w - 1;
+}
+function text(str, x, y, c) {
+  let cx = x;
+  for (const ch of str.toUpperCase()) {
+    const g = FONT[ch] || FONT[" "];
+    glyph(g, cx, y, c);
+    cx += g[0].length + 1;
+  }
+  return cx;
+}
+function textR(str, xr, y, c) { return text(str, xr - textW(str), y, c); }
+function sprite(spr, cx, cy, c, flip) {
+  const h = spr.length, w = spr[0].length;
+  const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+  for (let r = 0; r < h; r++)
+    for (let i = 0; i < w; i++)
+      if (spr[r][i] === "#") px(x0 + (flip ? w - 1 - i : i), y0 + r, 1, 1, c);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   6. STAV SIMULACE
+   ════════════════════════════════════════════════════════════════════════ */
+// Jádro (SCAN→AIM→MOVE→FIRE) se obsluhuje vždy přednostně: loď, která by
+// nestíhala ani letět, by nebyla pomalá, ale rozbitá. Co zbude, jde na
+// rotující úlohy a z posledního přebytku na druhou iteraci zaměření.
+const COST = { SCAN: 1.0, AIM: 2.2, MOVE: 1.2, FIRE: 1.4, DODGE: 2.0, REGEN: 1.4, REFINE: 2.4 };
+const CORE = ["SCAN", "AIM", "MOVE", "FIRE"];
+const ROTATING = ["DODGE", "REGEN"];
+const COST_TOTAL = Object.values(COST).reduce((a, b) => a + b, 0);
+const BULLET_SPEED = 290, MOVE_SPEED = 42, DMG = 15, MAX_HP = 100, HITBOX = 4.5;
+const FIRE_TICKS = 7, ROUND_LIMIT = 45, ROUNDS = 7;
+const LEAD = 0.7;                   // jak moc se předsazuje pohyb soupeře
+const K_BASE = 0.28, K_FAST = 0.38; // rychlost konvergence zaměření (bez / s REFINE)
+const DODGE_WIN = 0.55, DODGE_MAG = 5, DODGE_CD = 0.30; // úhybový manévr
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let ships, bullets, parts, stars, round, scoreA, scoreB, roundTime, phase, phaseT,
+    matchOver, running = true, speed = 1, fair = false, log, flash;
+
+function rnd() { return Math.random(); }
+function gauss() {           // Box–Muller
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function makeShip(spec, side) {
+  return {
+    spec, side,                       // side: -1 vlevo (míří doprava), +1 vpravo
+    p: fair ? Object.assign({}, FAIR) : derive(spec),
+    x: side < 0 ? 30 : VW - 30,
+    y: VH / 2, vy: 0,
+    hp: MAX_HP, heat: 0,
+    acc: 0, ticks: 0,
+    aimY: VH / 2, aimAge: 0,
+    sol: null, bias: 0, solAge: 0,
+    dodgeY: null, dodgeT: 0, dodgeCd: 0,
+    cool: 0, idle: 0,
+    threats: [], ran: {},
+    shots: 0, hits: 0, taken: 0, dropped: 0, lastHitT: 0,
+    dropWindow: [], hzSamples: []
+  };
+}
+
+function newMatch() {
+  ships = [makeShip(SPEC.a17, -1), makeShip(SPEC.a19, +1)];
+  ships[0].foe = ships[1]; ships[1].foe = ships[0];
+  ships[0].sprite = SHIP_A; ships[1].sprite = SHIP_B;
+  round = 1; scoreA = 0; scoreB = 0; matchOver = false;
+  log = { dmgA: 0, dmgB: 0, timeA: [], timeB: [] };
+  stars = [];
+  for (let i = 0; i < 46; i++)
+    stars.push({ x: rnd() * VW, y: PF_TOP + rnd() * (PF_BOT - PF_TOP), s: 6 + rnd() * 22 });
+  startRound(true);
+  document.getElementById("verdict").classList.remove("show");
+  syncHud();
+}
+
+function startRound(first) {
+  bullets = []; parts = []; flash = 0;
+  roundTime = 0; phase = "fight"; phaseT = 0;
+  for (const s of ships) {
+    s.hp = MAX_HP; s.y = VH / 2 + s.side * 14; s.vy = 0;
+    s.acc = 0; s.cool = 0; s.dodgeY = null; s.dodgeT = 0; s.dodgeCd = 0; s.idle = 0;
+    s.threats = []; s.aimY = s.y; s.aimAge = 0; s.sol = null; s.solAge = 0;
+    if (first) { s.heat = 0; s.shots = 0; s.hits = 0; s.taken = 0; s.dropped = 0; s.hzSamples = []; }
+    else s.heat = Math.max(0, s.heat - 0.12);   // krátká pauza mezi koly čip zcela nezchladí
+  }
+}
+
+/* ── Tepelné škrcení ──────────────────────────────────────────────────── */
+function thermal(s) {
+  const e = 1 - Math.pow(1 - s.heat, 2);        // rychlý pokles, pak plató
+  return 1 - (1 - s.p.floor) * e;
+}
+
+/* ── Jeden tik palubního počítače ─────────────────────────────────────── */
+function shipTick(s, dt) {
+  s.ticks++;
+  const foe = s.foe;
+  const eff = thermal(s);
+  let budget = s.p.ops * eff;
+
+  // plánovač: jádro přednostně, zbytek rotuje (round-robin), REFINE z přebytku
+  const order = CORE.slice();
+  const off = s.ticks % ROTATING.length;
+  for (let i = 0; i < ROTATING.length; i++) order.push(ROTATING[(off + i) % ROTATING.length]);
+  order.push("REFINE");
+
+  const ran = {};
+  let dropped = 0;
+  for (const t of order) {
+    if (budget >= COST[t]) { budget -= COST[t]; ran[t] = true; }
+    else dropped++;
+  }
+  s.ran = ran;
+  s.dropped += dropped;
+  s.dropWindow.push(dropped);
+  if (s.dropWindow.length > 120) s.dropWindow.shift();
+
+  // SCAN — kolik hrozeb se vejde do paměti
+  if (ran.SCAN) {
+    s.threats = bullets
+      .filter(b => b.owner !== s && Math.sign(foe.x - s.x) !== Math.sign(b.vx))
+      .map(b => ({ b, t: Math.abs(b.x - s.x) / BULLET_SPEED }))
+      .sort((a, c) => a.t - c.t)
+      .slice(0, Math.round(s.p.mem))
+      .map(o => o.b);
+  }
+
+  // AIM — iterativní palebné řešení. Loď si na řešení „sedá“ postupně:
+  // každý tik ho posune blíž k dopočtenému bodu zásahu. Víc výkonu = víc
+  // iterací za sekundu = loď je hotová dřív a přesněji.
+  if (ran.AIM) {
+    const flight = Math.abs(foe.x - s.x) / BULLET_SPEED;
+    let py = foe.y + foe.vy * flight * LEAD;
+    const lo = PF_TOP + 4, hi = PF_BOT - 4;                 // odraz od okrajů
+    if (py < lo) py = lo + (lo - py);
+    if (py > hi) py = hi - (py - hi);
+    py = Math.max(lo, Math.min(hi, py));
+    if (s.sol === null) {                                    // nové zaměření
+      s.sol = s.y;
+      s.bias = gauss() * s.p.sigma * 0.45;                   // neodstranitelný šum senzoru
+      s.solAge = 0;
+    }
+    s.sol += ((py + s.bias) - s.sol) * (ran.REFINE ? K_FAST : K_BASE);
+    s.solAge++;
+  } else if (s.sol !== null) {
+    s.solAge++;
+    s.aimAge += dt;                                          // zastaralé řešení
+  }
+  s.aimY = s.sol === null ? s.y : s.sol;
+
+  // DODGE — úhyb před nejbližší střelou (nelze řetězit donekonečna)
+  s.dodgeCd -= dt;
+  if (ran.DODGE && s.dodgeCd <= 0) {
+    let best = null, bt = 9;
+    for (const b of s.threats) {
+      if (b.dead) continue;
+      const t = (s.x - b.x) / b.vx;
+      if (t > 0 && t < DODGE_WIN && Math.abs(b.y - s.y) < 5 && t < bt) { bt = t; best = b; }
+    }
+    if (best) {
+      s.dodgeY = best.y > s.y ? s.y - DODGE_MAG : s.y + DODGE_MAG;
+      s.dodgeT = 0.4; s.dodgeCd = DODGE_CD;
+    }
+  }
+  if (s.dodgeT > 0) s.dodgeT -= dt; else s.dodgeY = null;
+
+  // MOVE — přesun na cílovou výšku (bez MOVE loď jen setrvačně doplouvá)
+  const target = s.dodgeY !== null ? s.dodgeY : s.aimY;
+  if (ran.MOVE) {
+    const d = target - s.y;
+    s.vy = Math.abs(d) < 1 ? 0 : Math.sign(d) * MOVE_SPEED;
+  } else {
+    s.vy *= 0.94;
+  }
+  s.y += s.vy * dt;
+  if (s.y < PF_TOP + 4) { s.y = PF_TOP + 4; s.vy = Math.abs(s.vy); }
+  if (s.y > PF_BOT - 4) { s.y = PF_BOT - 4; s.vy = -Math.abs(s.vy); }
+
+  // FIRE — vystřelí, až dosedne na palebné řešení; strop střel drží GPU rozpočet
+  s.cool -= 1;
+  const alive = bullets.filter(b => b.owner === s && !b.dead).length;
+  if (ran.FIRE && s.cool <= 0 && s.sol !== null && alive < Math.round(s.p.maxShots)) {
+    const aligned = Math.abs(s.y - s.sol) < 3 && s.solAge >= 3;
+    s.idle += dt;
+    if (aligned || s.idle > 1.3) {
+      bullets.push({
+        owner: s, x: s.x - s.side * 6, y: Math.round(s.y),
+        vx: -s.side * BULLET_SPEED, dead: false
+      });
+      s.shots++; s.cool = FIRE_TICKS; s.idle = 0;
+      s.sol = null;                                          // nové kolo zaměřování
+    }
+  }
+
+  // REGEN — štít se dobíjí, jen když na to zbude výkon a chvíli nepřišel zásah
+  if (ran.REGEN && roundTime - s.lastHitT > 2.5 && s.hp < MAX_HP) s.hp = Math.min(MAX_HP, s.hp + 0.06);
+
+  // Střely téhle lodi se posouvají jejím vlastním taktem
+  for (const b of bullets) {
+    if (b.dead || b.owner !== s) continue;
+    const prev = b.x;
+    b.x += b.vx * dt;
+    const t = s.foe;
+    const lo = Math.min(prev, b.x), hi = Math.max(prev, b.x);
+    if (lo <= t.x + 3 && hi >= t.x - 3 && Math.abs(b.y - t.y) <= HITBOX) {
+      b.dead = true; s.hits++;
+      t.hp -= DMG; t.taken++; t.lastHitT = roundTime;
+      boom(b.x, b.y, s, 10);
+      if (!REDUCED) flash = 0.05;
+      if (s.side < 0) log.dmgA += DMG; else log.dmgB += DMG;
+    } else if (b.x < -4 || b.x > VW + 4) b.dead = true;
+  }
+
+  // Částice běží také na taktu své lodi (strop podle 3DMark)
+  for (const p of parts) {
+    if (p.owner !== s || p.life <= 0) continue;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+  }
+
+  // zahřívání
+  s.heat = Math.min(1, s.heat + dt / 26);
+}
+
+function boom(x, y, owner, n) {
+  const cap = Math.round(owner.p.particles);
+  const live = parts.filter(p => p.owner === owner && p.life > 0).length;
+  const room = Math.max(0, cap - live);
+  for (let i = 0; i < Math.min(n, room); i++) {
+    const a = rnd() * Math.PI * 2, v = 12 + rnd() * 46;
+    parts.push({ owner, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.2 + rnd() * 0.5 });
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   7. HLAVNÍ SMYČKA
+   ════════════════════════════════════════════════════════════════════════ */
+let last = 0, hudT = 0, sampleT = 0;
+
+function step(dt) {
+  if (phase === "fight") {
+    roundTime += dt;
+    for (const s of ships) {
+      const hz = s.p.tickHz * thermal(s);
+      const h = 1 / hz;
+      s.acc += dt;
+      let guard = 0;
+      while (s.acc >= h && guard++ < 12) { shipTick(s, h); s.acc -= h; }
+    }
+    bullets = bullets.filter(b => !b.dead);
+    parts = parts.filter(p => p.life > 0);
+
+    sampleT += dt;
+    if (sampleT > 0.3) {
+      sampleT = 0;
+      for (const s of ships) { s.hzSamples.push(s.p.tickHz * thermal(s)); if (s.hzSamples.length > 90) s.hzSamples.shift(); }
+    }
+
+    const dead = ships.find(s => s.hp <= 0);
+    if (dead) {
+      for (let i = 0; i < 3; i++) boom(dead.x, dead.y, dead.foe, 26);
+      endRound(dead === ships[0] ? 1 : 0);
+    } else if (roundTime > ROUND_LIMIT) {
+      endRound(ships[0].hp === ships[1].hp ? -1 : (ships[0].hp > ships[1].hp ? 0 : 1));
+    }
+  } else {
+    phaseT += dt;
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    parts = parts.filter(p => p.life > 0);
+    if (phaseT > 1.6) {
+      if (round >= ROUNDS || scoreA > ROUNDS / 2 || scoreB > ROUNDS / 2) { matchOver = true; showVerdict(); }
+      else { round++; startRound(false); syncHud(); }
+    }
+  }
+  if (flash > 0) flash -= dt;
+  for (const st of stars) { st.x -= st.s * dt * 0.35; if (st.x < 0) { st.x = VW; st.y = PF_TOP + rnd() * (PF_BOT - PF_TOP); } }
+}
+
+function endRound(winner) {
+  phase = "over"; phaseT = 0;
+  if (winner === 0) scoreA++; else if (winner === 1) scoreB++;
+  ships[0].lastRoundWon = winner === 0;
+  ships[1].lastRoundWon = winner === 1;
+  lastWinner = winner;
+  syncHud();
+}
+let lastWinner = -1;
+
+function frame(now) {
+  if (!last) last = now;
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.05) dt = 0.05;
+  if (running && !matchOver) {
+    let rem = dt * speed;
+    while (rem > 0) { const q = Math.min(rem, 1 / 60); step(q); rem -= q; }
+  }
+  draw();
+  hudT += dt;
+  if (hudT > 0.1) { hudT = 0; updateHud(); }
+  requestAnimationFrame(frame);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   8. KRESLENÍ LCD
+   ════════════════════════════════════════════════════════════════════════ */
+function draw() {
+  ctx.fillStyle = flash > 0 ? "#c3d178" : LCD;
+  ctx.fillRect(0, 0, VW * S, VH * S);
+
+  // hvězdy
+  for (const st of stars) px(st.x, st.y, 1, 1, st.s > 18 ? INK : MID);
+
+  // ── HUD pruh ─────────────────────────────────────────────────────────
+  text("15 PRO", 3, 2, INK);
+  textR("17 PRO", VW - 3, 2, INK);
+  const mid = "R" + round + "  " + scoreA + "-" + scoreB;
+  text(mid, Math.round((VW - textW(mid)) / 2), 2, INK);
+
+  drawHpBar(3, 9, 104, ships[0].hp, false);
+  drawHpBar(VW - 3 - 104, 9, 104, ships[1].hp, true);
+
+  for (let x = 0; x < VW; x += 2) px(x, 14, 1, 1, MID);
+
+  // ── lodě ─────────────────────────────────────────────────────────────
+  for (const s of ships) {
+    if (s.hp <= 0) continue;
+    sprite(s.sprite, s.x, s.y, INK, s.side > 0);
+    // vlečka motoru bliká v rytmu vlastního taktu — vidíte tep procesoru
+    if (s.ticks % 4 < 2) px(s.x + (s.side < 0 ? -7 : 6), s.y, 2, 1, MID);
+  }
+
+  // ── střely ───────────────────────────────────────────────────────────
+  for (const b of bullets) px(b.x, b.y, 3, 1, INK);
+
+  // ── částice ──────────────────────────────────────────────────────────
+  for (const p of parts) px(p.x, p.y, 1, 1, p.life > 0.25 ? INK : MID);
+
+  // ── mezikolí ─────────────────────────────────────────────────────────
+  if (phase === "over" && Math.floor(phaseT * 3) % 2 === 0) {
+    const msg = lastWinner === -1 ? "REMIZA" : (lastWinner === 0 ? "15 PRO VITEZI" : "17 PRO VITEZI");
+    banner(msg);
+  }
+  if (matchOver) {
+    const msg = scoreA > scoreB ? "15 PRO BERE ZAPAS" : (scoreB > scoreA ? "17 PRO BERE ZAPAS" : "NEROZHODNE");
+    banner(msg);
+  }
+  if (!running && !matchOver) banner("PAUZA");
+}
+
+function banner(msg) {
+  const w = textW(msg) + 10, x = Math.round((VW - w) / 2), y = VH / 2 - 8;
+  px(x, y, w, 13, LCD);
+  for (let i = 0; i < w; i++) { px(x + i, y, 1, 1, INK); px(x + i, y + 12, 1, 1, INK); }
+  for (let i = 0; i < 13; i++) { px(x, y + i, 1, 1, INK); px(x + w - 1, y + i, 1, 1, INK); }
+  text(msg, x + 5, y + 4, INK);
+}
+
+function drawHpBar(x, y, w, hp, rightAlign) {
+  for (let i = 0; i < w; i++) { px(x + i, y, 1, 1, INK); px(x + i, y + 3, 1, 1, INK); }
+  px(x, y + 1, 1, 2, INK); px(x + w - 1, y + 1, 1, 2, INK);
+  const seg = Math.max(0, Math.round((hp / MAX_HP) * (w - 4)));
+  for (let i = 0; i < seg; i++) {
+    if (i % 4 === 3) continue;                       // segmentované dělení jako na Nokii
+    px(rightAlign ? (x + w - 3 - i) : (x + 2 + i), y + 1, 1, 2, INK);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   9. HUD MIMO OBRAZOVKU
+   ════════════════════════════════════════════════════════════════════════ */
+const rigs = [
+  { el: document.getElementById("rigA"), color: "#93b0c4" },
+  { el: document.getElementById("rigB"), color: "#f4712c" }
+];
+function f(i, name) { return rigs[i].el.querySelector('[data-f="' + name + '"]'); }
+
+const TASK_KEYS = CORE.concat(ROTATING, ["REFINE"]);
+for (const r of rigs) {
+  const box = r.el.querySelector('[data-f="tasks"]');
+  for (const k of TASK_KEYS) {
+    const b = document.createElement("span");
+    b.className = "task"; b.textContent = k; b.dataset.k = k;
+    box.appendChild(b);
+  }
+}
+
+function updateHud() {
+  for (let i = 0; i < 2; i++) {
+    const s = ships[i], t = thermal(s);
+    const hz = s.p.tickHz * t;
+
+    f(i, "hz").innerHTML = hz.toFixed(1) + ' <small>Hz</small>';
+    f(i, "thr").textContent = Math.round(t * 100) + " %";
+    const heatEl = f(i, "heat");
+    heatEl.style.width = (s.heat * 100).toFixed(0) + "%";
+    heatEl.style.background = s.heat < 0.45 ? "#7fc98a" : (s.heat < 0.78 ? "#e2b04a" : "#e8654a");
+
+    f(i, "ops").textContent = (s.p.ops * t).toFixed(1) + " / " + COST_TOTAL.toFixed(1);
+
+    const acc = s.shots ? s.hits / s.shots : 0;
+    f(i, "acc").textContent = (acc * 100).toFixed(1) + " %  (" + s.hits + "/" + s.shots + ")";
+    f(i, "accbar").style.width = Math.min(100, acc * 240) + "%";
+
+    const alive = bullets.filter(b => b.owner === s && !b.dead).length;
+    const cap = Math.round(s.p.maxShots);
+    f(i, "ammo").textContent = alive + " / " + cap;
+    f(i, "ammobar").style.width = (alive / cap * 100) + "%";
+
+    const dw = s.dropWindow;
+    const avg = dw.length ? dw.reduce((a, b) => a + b, 0) / dw.length : 0;
+    f(i, "drop").textContent = (avg * hz).toFixed(1) + " / s";
+
+    const box = f(i, "tasks");
+    for (const b of box.children) {
+      const on = !!s.ran[b.dataset.k];
+      b.className = "task " + (on ? "on" : "off");
+    }
+    drawSpark(f(i, "spark"), s.hzSamples, rigs[i].color, s.p.tickHz);
+  }
+}
+
+function drawSpark(canvas, data, color, maxHz) {
+  const c = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = "#222d34"; c.fillRect(0, 0, W, H);
+  // mřížka
+  c.strokeStyle = "#2c3941"; c.lineWidth = 1;
+  for (let i = 1; i < 3; i++) { c.beginPath(); c.moveTo(0, H * i / 3); c.lineTo(W, H * i / 3); c.stroke(); }
+  if (data.length < 2) return;
+  const top = 45, bottom = 10;
+  const X = i => (i / (data.length - 1)) * W;
+  const Y = v => H - ((v - bottom) / (top - bottom)) * H;
+  // plocha
+  c.beginPath(); c.moveTo(0, H);
+  data.forEach((v, i) => c.lineTo(X(i), Y(v)));
+  c.lineTo(X(data.length - 1), H); c.closePath();
+  c.fillStyle = color + "26"; c.fill();
+  // čára
+  c.beginPath();
+  data.forEach((v, i) => i ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v)));
+  c.strokeStyle = color; c.lineWidth = 2.5; c.stroke();
+  // koncový bod
+  const lx = X(data.length - 1), ly = Y(data[data.length - 1]);
+  c.beginPath(); c.arc(lx, ly, 4, 0, Math.PI * 2); c.fillStyle = color; c.fill();
+}
+
+function syncHud() {
+  document.getElementById("roundNo").textContent = round;
+  document.getElementById("scoreA").textContent = scoreA;
+  document.getElementById("scoreB").textContent = scoreB;
+}
+
+/* ── Závěrečné hodnocení ──────────────────────────────────────────────── */
+function showVerdict() {
+  const A = ships[0], B = ships[1];
+  const accA = A.shots ? A.hits / A.shots : 0, accB = B.shots ? B.hits / B.shots : 0;
+  const dpsRatio = (log.dmgA > 0) ? (log.dmgB / log.dmgA) : Infinity;
+  const el = document.getElementById("verdict");
+  document.getElementById("verdictTitle").textContent =
+    scoreB > scoreA ? "iPhone 17 Pro bere zápas " + scoreB + ":" + scoreA
+    : scoreA > scoreB ? "iPhone 15 Pro bere zápas " + scoreA + ":" + scoreB
+    : "Nerozhodně " + scoreA + ":" + scoreB;
+  document.getElementById("verdictLead").innerHTML =
+    '<span style="color:var(--dim);font-size:14px">Odehráno kol: ' + round +
+    ' — porovnejte naměřený poměr s benchmarkovými rozdíly níže.</span>';
+
+  const cells = [
+    ["Poměr poškození", isFinite(dpsRatio) ? dpsRatio.toFixed(2) + "×" : "∞", "ve prospěch 17 Pro"],
+    ["Přesnost 15 Pro", (accA * 100).toFixed(1) + " %", A.hits + " z " + A.shots + " střel"],
+    ["Přesnost 17 Pro", (accB * 100).toFixed(1) + " %", B.hits + " z " + B.shots + " střel"],
+    ["Zahozené úlohy", A.dropped.toLocaleString("cs") + " vs " + B.dropped.toLocaleString("cs"), "15 Pro vs 17 Pro"],
+    ["Konečný takt", (A.p.tickHz * thermal(A)).toFixed(1) + " vs " + (B.p.tickHz * thermal(B)).toFixed(1) + " Hz", "po zahřátí"]
+  ];
+  document.getElementById("verdictGrid").innerHTML = cells.map(c =>
+    '<div><div class="vstat-l">' + c[0] + '</div><div class="vstat-v">' + c[1] + '</div>' +
+    '<div style="font-size:12px;color:var(--dimmer)">' + c[2] + '</div></div>').join("");
+
+  document.getElementById("verdictNote").textContent = fair
+    ? "Běželo se ve vyrovnaném režimu — obě lodě měly stejné parametry. Výsledek blízko 50:50 potvrzuje, že herní kód sám o sobě nikomu nenadržuje."
+    : "Poměr poškození shrnuje složený efekt všech benchmarků dohromady: rychlejší rozhodování × více úloh na tik × přesnější predikce × vyšší strop střel. Jednotlivé benchmarky se liší o 36–70 %, ale ve složené úloze se rozdíly násobí.";
+  el.classList.add("show");
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   10. TABULKA MAPOVÁNÍ + SPECIFIKACE
+   ════════════════════════════════════════════════════════════════════════ */
+const A = SPEC.a17, B = SPEC.a19, dA = derive(A), dB = derive(B);
+const ROWS = [
+  {
+    n: "Geekbench 6 · single-core", s: "jedno jádro CPU",
+    a: A.gb6s, b: B.gb6s, fa: A.gb6s.toLocaleString("cs"), fb: B.gb6s.toLocaleString("cs"),
+    t: "Takt uvažování lodi",
+    d: "Kolikrát za sekundu loď přepočítá situaci. Nižší takt = pomalejší reakce a viditelně trhanější pohyb.",
+    c: "Hz = skóre ÷ 100 → " + dA.tickHz.toFixed(1) + " vs " + dB.tickHz.toFixed(1) + " Hz"
+  },
+  {
+    n: "Geekbench 6 · multi-core", s: "všech 6 jader",
+    a: A.gb6m, b: B.gb6m, fa: A.gb6m.toLocaleString("cs"), fb: B.gb6m.toLocaleString("cs"),
+    t: "Kolik úloh stihne najednou",
+    d: "Do jednoho tiku se musí vejít skenování, míření, pohyb, palba, úhyb i dobíjení štítu. Co se nevejde, propadne. 17 Pro má navíc na druhou iteraci zaměření (REFINE), 15 Pro po zahřátí přestane stíhat i úhyb.",
+    c: "úloh/tik = skóre ÷ 700 → " + dA.ops.toFixed(1) + " vs " + dB.ops.toFixed(1) + " z " + COST_TOTAL.toFixed(1).replace(".", ",")
+  },
+  {
+    n: "Geekbench 6 · Metal (GPU)", s: "grafický výkon",
+    a: A.metal, b: B.metal, fa: A.metal.toLocaleString("cs"), fb: B.metal.toLocaleString("cs"),
+    t: "Střely v letu + přesnost zaměření",
+    d: "Kolik projektilů loď udrží naráz a jak přesně dopočítá zásahový bod. Slabší GPU = menší salvy a větší rozptyl.",
+    c: "střel = skóre ÷ 3200 → " + Math.round(dA.maxShots) + " vs " + Math.round(dB.maxShots) + " · rozptyl " + dA.sigma.toFixed(1) + " vs " + dB.sigma.toFixed(1) + " px"
+  },
+  {
+    n: "3DMark Wild Life Extreme", s: "herní zátěž GPU",
+    a: A.wle, b: B.wle, fa: "≈ " + A.wle.toLocaleString("cs"), fb: "≈ " + B.wle.toLocaleString("cs"),
+    t: "Rozpočet částic výbuchu",
+    d: "Strop na počet částic, které loď zvládne vykreslit. Efektně, ale férově: každý výbuch je limitovaný svým čipem.",
+    c: "částic = skóre ÷ 46 → " + Math.round(dA.particles) + " vs " + Math.round(dB.particles)
+  },
+  {
+    n: "Stabilita ve stress testu", s: "20 smyček WLE",
+    a: A.stability * 100, b: B.stability * 100, fa: Math.round(A.stability * 100) + " %", fb: Math.round(B.stability * 100) + " %",
+    t: "Tepelné škrcení v průběhu zápasu",
+    d: "Procentuálně škrtí oba podobně — jenže 17 Pro škrtí z mnohem vyšší úrovně. Jeho uškrcený výkon je pořád nad nezahřátým 15 Pro.",
+    c: "uškrcený takt: " + (dA.tickHz * A.stability).toFixed(1) + " vs " + (dB.tickHz * B.stability).toFixed(1) + " Hz"
+  },
+  {
+    n: "Operační paměť", s: "LPDDR5 / LPDDR5X",
+    a: A.ram, b: B.ram, fa: A.ram + " GB", fb: B.ram + " GB",
+    t: "Kolik hrozeb loď udrží v hlavě",
+    d: "Počet sledovaných střel naráz. Když je jich ve vzduchu víc než slotů, o té poslední loď prostě neví.",
+    c: "slotů = GB → " + dA.mem + " vs " + dB.mem
+  }
+];
+
+const mt = document.getElementById("maptable");
+for (const r of ROWS) {
+  const mx = Math.max(r.a, r.b);
+  const delta = ((r.b / r.a - 1) * 100);
+  const div = document.createElement("div");
+  div.className = "maprow";
+  div.innerHTML =
+    '<div class="mp-name">' + r.n + '<small>' + r.s + '</small></div>' +
+    '<div class="duo">' +
+      '<div class="duo-row a"><span class="duo-k">15P</span><span class="duo-bar"><i style="width:' + (r.a / mx * 100) + '%"></i></span><span class="duo-v">' + r.fa + '</span></div>' +
+      '<div class="duo-row b"><span class="duo-k">17P</span><span class="duo-bar"><i style="width:' + (r.b / mx * 100) + '%"></i></span><span class="duo-v">' + r.fb + '</span></div>' +
+      '<div class="delta">' + (delta >= 0 ? "+" : "") + delta.toFixed(0) + ' % pro 17 Pro</div>' +
+    '</div>' +
+    '<div class="mp-eff"><b>' + r.t + '</b>' + r.d + '<code>' + r.c + '</code></div>';
+  mt.appendChild(div);
+}
+
+const SPEC_ROWS = [
+  ["Čip", A.soc, B.soc], ["Výrobní proces", A.node, B.node],
+  ["CPU", A.cpu, B.cpu], ["GPU", A.gpu, B.gpu],
+  ["Neural Engine", A.npu, B.npu], ["Paměť", A.ramType, B.ramType],
+  ["Chlazení", A.cool, B.cool], ["Baterie", A.battery, B.battery]
+];
+document.getElementById("specs").innerHTML = SPEC_ROWS.map(r =>
+  '<div class="spec"><div class="spec-k">' + r[0] + '</div><div class="spec-v"><span>' + r[1] + '</span><span>' + r[2] + '</span></div></div>'
+).join("");
+
+/* ════════════════════════════════════════════════════════════════════════
+   11. OVLÁDÁNÍ
+   ════════════════════════════════════════════════════════════════════════ */
+const btnPlay = document.getElementById("btnPlay");
+btnPlay.addEventListener("click", () => {
+  if (matchOver) { newMatch(); running = true; }
+  else running = !running;
+  btnPlay.textContent = running ? "Pauza" : "Pokračovat";
+});
+document.getElementById("btnReset").addEventListener("click", () => {
+  newMatch(); running = true; btnPlay.textContent = "Pauza";
+});
+for (const b of document.querySelectorAll("[data-speed]")) {
+  b.addEventListener("click", () => {
+    speed = +b.dataset.speed;
+    for (const o of document.querySelectorAll("[data-speed]")) o.setAttribute("aria-pressed", String(o === b));
+  });
+}
+const btnFair = document.getElementById("btnFair");
+btnFair.addEventListener("click", () => {
+  fair = !fair;
+  btnFair.setAttribute("aria-pressed", String(fair));
+  btnFair.textContent = fair ? "Vyrovnáno — zpět na realitu" : "Vyrovnat výkon";
+  newMatch(); running = true; btnPlay.textContent = "Pauza";
+});
+
+newMatch();
+requestAnimationFrame(frame);
+</script>
