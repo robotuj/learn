@@ -1,0 +1,631 @@
+<title>Benchmark Grand Prix</title>
+<style>
+  /* ── Noční okruh: jeden pevný vizuální svět, všechny barvy vypsané ─────── */
+  :root {
+    --night:   #0a0d10;
+    --panel:   #141a1f;
+    --panel-2: #1c242b;
+    --line:    #262f37;
+    --line-2:  #364149;
+    --text:    #e9eff3;
+    --dim:     #8a98a4;
+    --dim2:    #64717c;
+
+    --ti:      #63a6d8;   /* iPhone 15 Pro */
+    --co:      #ff7a3d;   /* iPhone 17 Pro */
+
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--night);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 34px 18px 72px; }
+
+  .kicker {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .22em;
+    text-transform: uppercase; color: var(--dim2); margin: 0 0 14px;
+  }
+  h1 {
+    font-family: var(--sans); font-weight: 800;
+    font-size: clamp(32px, 6.4vw, 56px); line-height: 1.03;
+    letter-spacing: -.035em; margin: 0 0 14px; text-wrap: balance;
+  }
+  .lede { color: var(--dim); max-width: 62ch; margin: 0 0 28px; font-size: 17px; }
+  .lede b { color: var(--text); font-weight: 600; }
+
+  /* ── Trať ─────────────────────────────────────────────────────────────── */
+  .arena { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #0d1216; }
+  .arena canvas { display: block; width: 100%; height: auto; }
+
+  /* výsledková obrazovka */
+  .result {
+    position: absolute; inset: 0;
+    background: rgba(8, 11, 14, .93);
+    display: flex; align-items: center; justify-content: center;
+    padding: 22px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .35s ease;
+  }
+  .result.show { opacity: 1; pointer-events: auto; }
+  .result-inner { width: 100%; max-width: 620px; }
+  .result-flag { font-family: var(--mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--dim2); margin-bottom: 8px; }
+  .result h2 {
+    font-family: var(--sans); font-weight: 800; font-size: clamp(24px, 4.4vw, 38px);
+    letter-spacing: -.03em; margin: 0 0 20px; line-height: 1.1;
+  }
+  .result h2 span { color: var(--co); }
+  .rtable { display: grid; grid-template-columns: 1fr auto auto; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .rtable > div { background: var(--panel); padding: 10px 14px; font-family: var(--mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .rtable .rh { background: var(--panel-2); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim2); }
+  .rtable .num { text-align: right; }
+  .rtable .va { color: var(--ti); }
+  .rtable .vb { color: var(--co); }
+  .rnote { margin: 16px 0 0; font-size: 14.5px; color: var(--dim); }
+  .rnote b { color: var(--text); }
+  .result .again { margin-top: 18px; }
+
+  /* ── Ovládání ─────────────────────────────────────────────────────────── */
+  .controls { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+  button {
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line-2);
+    border-radius: 8px; padding: 10px 15px; cursor: pointer;
+    transition: background .13s ease, border-color .13s ease, color .13s ease;
+  }
+  button:hover { background: var(--panel-2); border-color: #46525c; }
+  button:focus-visible { outline: 2px solid var(--co); outline-offset: 2px; }
+  button.primary { background: var(--co); border-color: var(--co); color: #221004; font-weight: 700; }
+  button.primary:hover { background: #ff9160; border-color: #ff9160; }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button + button { border-left: 1px solid var(--line-2); }
+  .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--co); }
+
+  /* ── Časomíra ─────────────────────────────────────────────────────────── */
+  .timing { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .car {
+    background: var(--panel); border: 1px solid var(--line);
+    border-left: 4px solid var(--line-2); border-radius: 12px; padding: 14px 16px;
+  }
+  .car--a { border-left-color: var(--ti); }
+  .car--b { border-left-color: var(--co); }
+  .car-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .car-name { font-weight: 700; font-size: 15.5px; letter-spacing: -.01em; }
+  .car-soc { font-family: var(--mono); font-size: 11px; color: var(--dim2); }
+  .car-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat-l { font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim2); }
+  .stat-v { font-family: var(--mono); font-size: 19px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin-top: 1px; }
+  .car--a .stat-v.key { color: var(--ti); }
+  .car--b .stat-v.key { color: var(--co); }
+  .prog { margin-top: 11px; height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
+  .prog > i { display: block; height: 100%; width: 0; border-radius: 2px; }
+  .car--a .prog > i { background: var(--ti); }
+  .car--b .prog > i { background: var(--co); }
+
+  /* ── Odkud se bere rychlost ───────────────────────────────────────────── */
+  section { margin-top: 52px; }
+  h2.sec {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--dim2); font-weight: 400; margin: 0 0 6px;
+  }
+  .sec-sub { font-size: 19px; font-weight: 700; letter-spacing: -.015em; margin: 0 0 20px; }
+
+  .idx { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .idx-row { background: var(--panel); padding: 12px 16px; display: grid; grid-template-columns: 1fr 130px 96px; gap: 14px; align-items: center; }
+  .idx-row.h { background: var(--panel-2); }
+  .idx-row.h span { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim2); }
+  .idx-row.total { background: var(--panel-2); }
+  .idx-name { font-size: 14.5px; }
+  .idx-name b { font-weight: 700; }
+  .idx-vals { font-family: var(--mono); font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
+  .idx-r { font-family: var(--mono); font-size: 15px; color: var(--co); font-variant-numeric: tabular-nums; text-align: right; }
+  .idx-row.total .idx-name b { font-size: 15.5px; }
+  .idx-row.total .idx-r { font-size: 19px; font-weight: 700; }
+
+  .note { margin-top: 20px; font-size: 14.5px; color: var(--dim2); border-top: 1px solid var(--line); padding-top: 18px; }
+  .note b { color: var(--dim); }
+  .note p { margin: 0 0 10px; max-width: 76ch; }
+  .note a { color: var(--ti); text-decoration: underline; text-underline-offset: 2px; }
+  .note a:focus-visible { outline: 2px solid var(--co); outline-offset: 2px; }
+
+  @media (max-width: 640px) {
+    .timing { grid-template-columns: 1fr; }
+    .idx-row { grid-template-columns: 1fr auto; }
+    .idx-row .idx-vals { display: none; }
+    .idx-row.h { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .result { transition: none; }
+  }
+</style>
+
+<div class="wrap">
+
+  <p class="kicker">Benchmark Grand Prix · 10 kol · okruh 250 m</p>
+  <h1>Deset kol.<br>Jedno auto dojede.</h1>
+  <p class="lede">
+    Obě auta jedou po stejné trati a mají jediný rozdíl: rychlost. Ta je
+    <b>přímo úměrná výkonu jejich čipu</b> — 15 Pro jede 100 km/h, 17 Pro 152 km/h,
+    protože přesně o tolik je jeho čip rychlejší. Závod končí, jakmile někdo
+    dokončí desáté kolo.
+  </p>
+
+  <div class="arena">
+    <canvas id="track" width="2000" height="1060"></canvas>
+    <div class="result" id="result">
+      <div class="result-inner">
+        <div class="result-flag">Cíl · konečné pořadí</div>
+        <h2 id="rTitle"><span>iPhone 17 Pro</span> vyhrál o 3,4 kola</h2>
+        <div class="rtable" id="rTable"></div>
+        <p class="rnote" id="rNote"></p>
+        <button class="primary again" id="btnAgain">Zajet znovu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="btnPlay">Pauza</button>
+    <button id="btnReset">Nový závod</button>
+    <div class="seg" role="group" aria-label="Rychlost přehrávání">
+      <button data-speed="1" aria-pressed="false">1×</button>
+      <button data-speed="2" aria-pressed="true">2×</button>
+      <button data-speed="4" aria-pressed="false">4×</button>
+    </div>
+  </div>
+
+  <div class="timing">
+    <div class="car car--a" id="carA">
+      <div class="car-top"><span class="car-name">iPhone 15 Pro</span><span class="car-soc">A17 Pro</span></div>
+      <div class="car-stats">
+        <div><div class="stat-l">Kolo</div><div class="stat-v" data-f="lap">0 / 10</div></div>
+        <div><div class="stat-l">Ujeto</div><div class="stat-v" data-f="dist">0 m</div></div>
+        <div><div class="stat-l">Rychlost km/h</div><div class="stat-v key" data-f="spd">100</div></div>
+      </div>
+      <div class="prog"><i data-f="prog"></i></div>
+    </div>
+    <div class="car car--b" id="carB">
+      <div class="car-top"><span class="car-name">iPhone 17 Pro</span><span class="car-soc">A19 Pro</span></div>
+      <div class="car-stats">
+        <div><div class="stat-l">Kolo</div><div class="stat-v" data-f="lap">0 / 10</div></div>
+        <div><div class="stat-l">Ujeto</div><div class="stat-v" data-f="dist">0 m</div></div>
+        <div><div class="stat-l">Rychlost km/h</div><div class="stat-v key" data-f="spd">152</div></div>
+      </div>
+      <div class="prog"><i data-f="prog"></i></div>
+    </div>
+  </div>
+
+  <section>
+    <h2 class="sec">Odkud se bere rychlost</h2>
+    <p class="sec-sub">Čtyři naměřené benchmarky, jeden index</p>
+    <div class="idx" id="idx"></div>
+    <div class="note">
+      <p><b>Rychlost auta = výkonový index.</b> Každý benchmark se přepočítá na
+      poměr mezi telefony, ze čtyř poměrů se udělá geometrický průměr a výsledek
+      je index: 15&nbsp;Pro = 100, 17&nbsp;Pro = 152. Auta pak jedou 100 a 152 km/h.
+      Průměrná rychlost v cíli proto vyjde přesně na tato čísla — je to kontrola,
+      že v závodě nic nepřibylo ani nezmizelo.</p>
+      <p>Obě auta měří ujetou vzdálenost po stejné ideální stopě, takže vnější
+      a vnitřní dráha nikomu nenadržuje. Závod běží zrychleně (podle tlačítka
+      1× až 4×), ale <b>čas i rychlosti v tabulce jsou závodní</b>, ne skutečně
+      odsezené.</p>
+      <p>Skóre jsou typické mediány z veřejných databází, ne jeden konkrétní běh.
+      Zdroje:
+        <a href="https://browser.geekbench.com/ios_devices/iphone-17-pro" target="_blank" rel="noopener">Geekbench 17 Pro</a> ·
+        <a href="https://browser.geekbench.com/ios_devices/iphone-15-pro" target="_blank" rel="noopener">Geekbench 15 Pro</a> ·
+        <a href="https://support.benchmarks.ul.com/support/solutions/articles/44002201775-how-is-the-3dmark-wild-life-extreme-score-calculated-" target="_blank" rel="noopener">UL: 3DMark WLE</a> ·
+        <a href="https://www.gsmarena.com/apple_iphone_17_pro-review-2887p4.php" target="_blank" rel="noopener">GSMArena 17 Pro</a>
+      </p>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+/* ════════════════════════════════════════════════════════════════════════
+   1. VÝKONOVÝ INDEX — geometrický průměr čtyř naměřených poměrů
+   ════════════════════════════════════════════════════════════════════════ */
+const BENCH = [
+  { k: "Procesor, jedno jádro",  s: "Geekbench 6 single-core",   a: 2927,  b: 3992  },
+  { k: "Procesor, všechna jádra", s: "Geekbench 6 multi-core",   a: 7269,  b: 10688 },
+  { k: "Grafika, hrubý výkon",   s: "Geekbench 6 Metal",         a: 28057, b: 44342 },
+  { k: "Grafika v herní zátěži", s: "3DMark Wild Life Extreme",  a: 3700,  b: 6300  }
+];
+const RATIO = Math.pow(BENCH.reduce((p, x) => p * (x.b / x.a), 1), 1 / BENCH.length);
+const SPEED_A = 100;                          // km/h — index 15 Pro
+const SPEED_B = Math.round(SPEED_A * RATIO);  // km/h — index 17 Pro (= 152)
+
+/* ── Parametry závodu ─────────────────────────────────────────────────── */
+const LAPS = 10;
+const LAP_M = 250;                            // délka okruhu v metrech
+const RACE_M = LAPS * LAP_M;
+
+const cz = (n, d = 0) => n.toLocaleString("cs-CZ", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/* ════════════════════════════════════════════════════════════════════════
+   2. GEOMETRIE TRATI — uzavřená křivka navzorkovaná po délce oblouku
+   ════════════════════════════════════════════════════════════════════════ */
+const W = 1000, H = 530, DPR = 2;             // logické rozměry plátna
+const CX = W / 2, CY = H / 2 + 6;
+const ROAD = 58;                              // šířka vozovky v px
+
+/* Tvar okruhu vybraný numericky: i nejostřejší zatáčka má poloměr 54 px,
+   tedy víc než je šířka vozovky, takže se trať nikde nepřekrývá. */
+function shape(t) {
+  return [
+    CX + 370 * Math.cos(t) + 30 * Math.cos(2 * t) + 24 * Math.cos(3 * t),
+    CY + 195 * Math.sin(t) + 18 * Math.sin(2 * t)
+  ];
+}
+
+const SAMPLES = 2400;
+const PX = new Float64Array(SAMPLES + 1);
+const PY = new Float64Array(SAMPLES + 1);
+const CUM = new Float64Array(SAMPLES + 1);
+for (let i = 0; i <= SAMPLES; i++) {
+  const p = shape((i / SAMPLES) * Math.PI * 2);
+  PX[i] = p[0]; PY[i] = p[1];
+  CUM[i] = i === 0 ? 0 : CUM[i - 1] + Math.hypot(PX[i] - PX[i - 1], PY[i] - PY[i - 1]);
+}
+const TRACK_PX = CUM[SAMPLES];                // obvod okruhu v pixelech
+const M_PER_PX = LAP_M / TRACK_PX;
+
+/** Bod a směr na trati podle ujeté vzdálenosti v pixelech. */
+function atPx(d) {
+  let s = d % TRACK_PX;
+  if (s < 0) s += TRACK_PX;
+  let lo = 0, hi = SAMPLES;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (CUM[m] < s) lo = m + 1; else hi = m; }
+  const i = Math.max(1, lo);
+  const seg = CUM[i] - CUM[i - 1] || 1;
+  const f = (s - CUM[i - 1]) / seg;
+  const x = PX[i - 1] + (PX[i] - PX[i - 1]) * f;
+  const y = PY[i - 1] + (PY[i] - PY[i - 1]) * f;
+  const ang = Math.atan2(PY[i] - PY[i - 1], PX[i] - PX[i - 1]);
+  return { x, y, ang };
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   3. STATICKÁ TRAŤ — vykreslí se jednou do offscreen plátna
+   ════════════════════════════════════════════════════════════════════════ */
+const bg = document.createElement("canvas");
+bg.width = W * DPR; bg.height = H * DPR;
+const bgc = bg.getContext("2d");
+bgc.scale(DPR, DPR);
+
+function tracePath(c) {
+  c.beginPath();
+  c.moveTo(PX[0], PY[0]);
+  for (let i = 1; i <= SAMPLES; i += 4) c.lineTo(PX[i], PY[i]);
+  c.closePath();
+}
+
+function buildTrack() {
+  // okolí
+  bgc.fillStyle = "#0d1216";
+  bgc.fillRect(0, 0, W, H);
+  const glow = bgc.createRadialGradient(CX, CY, 40, CX, CY, W * 0.62);
+  glow.addColorStop(0, "rgba(38,52,64,0.55)");
+  glow.addColorStop(1, "rgba(13,18,22,0)");
+  bgc.fillStyle = glow;
+  bgc.fillRect(0, 0, W, H);
+
+  bgc.lineJoin = bgc.lineCap = "round";
+
+  // krajnice
+  tracePath(bgc);
+  bgc.strokeStyle = "#1d262d"; bgc.lineWidth = ROAD + 16; bgc.stroke();
+  // asfalt
+  tracePath(bgc);
+  bgc.strokeStyle = "#333c44"; bgc.lineWidth = ROAD; bgc.stroke();
+  // jemný přechod pro plastičnost
+  tracePath(bgc);
+  bgc.strokeStyle = "rgba(255,255,255,0.035)"; bgc.lineWidth = ROAD - 22; bgc.stroke();
+
+  // obrubníky v zatáčkách: červenobílé segmenty na vnější i vnitřní hraně
+  const STEP = 10;
+  for (let i = 0; i < SAMPLES; i += STEP) {
+    const i2 = (i + STEP) % SAMPLES;
+    const dx = PX[i2] - PX[i], dy = PY[i2] - PY[i];
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    // zakřivení určí, jestli je tu obrubník
+    const i3 = (i + 2 * STEP) % SAMPLES;
+    const a1 = Math.atan2(dy, dx);
+    const a2 = Math.atan2(PY[i3] - PY[i2], PX[i3] - PX[i2]);
+    let da = a2 - a1;
+    while (da > Math.PI) da -= 2 * Math.PI;
+    while (da < -Math.PI) da += 2 * Math.PI;
+    if (Math.abs(da) < 0.028) continue;
+    const col = (Math.floor(i / (STEP * 3)) % 2) ? "#d8dde1" : "#c0402c";
+    for (const sgn of [-1, 1]) {
+      const ox = nx * sgn * (ROAD / 2 + 4), oy = ny * sgn * (ROAD / 2 + 4);
+      bgc.beginPath();
+      bgc.moveTo(PX[i] + ox, PY[i] + oy);
+      bgc.lineTo(PX[i2] + ox, PY[i2] + oy);
+      bgc.strokeStyle = col; bgc.lineWidth = 7; bgc.stroke();
+    }
+  }
+
+  // dělicí čára uprostřed
+  bgc.setLineDash([13, 17]);
+  tracePath(bgc);
+  bgc.strokeStyle = "rgba(226,234,240,0.32)"; bgc.lineWidth = 2; bgc.stroke();
+  bgc.setLineDash([]);
+
+  // cílová rovinka — šachovnice
+  const p0 = atPx(0);
+  bgc.save();
+  bgc.translate(p0.x, p0.y);
+  bgc.rotate(p0.ang);
+  const cell = ROAD / 6;
+  for (let r = 0; r < 6; r++) {
+    for (let q = 0; q < 2; q++) {
+      bgc.fillStyle = (r + q) % 2 ? "#e8edf1" : "#20282e";
+      bgc.fillRect(q * cell - cell, r * cell - ROAD / 2, cell, cell);
+    }
+  }
+  bgc.restore();
+}
+buildTrack();
+
+/* ════════════════════════════════════════════════════════════════════════
+   4. ZÁVOD
+   ════════════════════════════════════════════════════════════════════════ */
+const UI_FONT = getComputedStyle(document.body).fontFamily;
+const cv = document.getElementById("track");
+const ctx = cv.getContext("2d");
+ctx.scale(DPR, DPR);
+
+function makeCar(name, soc, kmh, color, lane, num, badge, el) {
+  return {
+    name, soc, kmh, color, lane, num, badge,
+    pxPerSec: (kmh / 3.6) / M_PER_PX,   // km/h → m/s → px/s
+    d: 0, trail: [],
+    el: document.getElementById(el)
+  };
+}
+const CARS = [
+  makeCar("iPhone 15 Pro", "A17 Pro", SPEED_A, "#63a6d8", -13, "15", -9, "carA"),
+  makeCar("iPhone 17 Pro", "A19 Pro", SPEED_B, "#ff7a3d", 13, "17", 9, "carB")
+];
+
+let raceT = 0, running = true, finished = false, speed = 2, last = 0, hudT = 0;
+
+function reset() {
+  raceT = 0; finished = false; running = true;
+  for (const c of CARS) { c.d = 0; c.trail = []; }
+  document.getElementById("result").classList.remove("show");
+  document.getElementById("btnPlay").textContent = "Pauza";
+  updateHud();
+}
+
+function step(dt) {
+  raceT += dt;
+  for (const c of CARS) {
+    c.d += c.pxPerSec * dt;
+    c.trail.push(c.d);
+    if (c.trail.length > 26) c.trail.shift();
+  }
+  const leader = CARS.reduce((a, b) => (b.d > a.d ? b : a));
+  if (leader.d * M_PER_PX >= RACE_M) {
+    // dojet přesně na čáru, ať čas i vzdálenost sedí na desetinu
+    const over = leader.d * M_PER_PX - RACE_M;
+    const back = over / M_PER_PX;
+    const dtBack = back / leader.pxPerSec;
+    raceT -= dtBack;
+    for (const c of CARS) c.d -= c.pxPerSec * dtBack;
+    finish();
+  }
+}
+
+/* ── Auto shora ───────────────────────────────────────────────────────── */
+function drawCar(c) {
+  // stopa za autem: delší = rychlejší
+  ctx.fillStyle = c.color;
+  for (let i = 0; i < c.trail.length; i++) {
+    const f = i / c.trail.length;
+    const p = atPx(c.trail[i]);
+    ctx.globalAlpha = 0.028 + f * 0.16;
+    ctx.beginPath();
+    ctx.arc(p.x - Math.sin(p.ang) * c.lane, p.y + Math.cos(p.ang) * c.lane, 1.5 + f * 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  const p = atPx(c.d);
+  ctx.save();
+  ctx.translate(p.x - Math.sin(p.ang) * c.lane, p.y + Math.cos(p.ang) * c.lane);
+  ctx.rotate(p.ang);
+
+  // světelná aura
+  ctx.shadowColor = c.color; ctx.shadowBlur = 18;
+  // karoserie
+  ctx.fillStyle = c.color;
+  roundRect(-16, -8, 32, 16, 4.5); ctx.fill();
+  ctx.shadowBlur = 0;
+  // přední a zadní křídlo
+  ctx.fillStyle = "rgba(10,14,17,0.75)";
+  ctx.fillRect(13, -9.5, 4.5, 19);
+  ctx.fillRect(-17.5, -8.5, 4, 17);
+  // kokpit
+  ctx.fillStyle = "rgba(10,16,20,0.88)";
+  roundRect(-4.5, -5, 11, 10, 3); ctx.fill();
+  // odlesk
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.fillRect(-10, -7, 18, 1.8);
+  ctx.restore();
+
+  // startovní číslo vedle auta, ať je jasné, kdo je kdo
+  ctx.save();
+  ctx.translate(p.x - Math.sin(p.ang) * (c.lane + c.badge), p.y + Math.cos(p.ang) * (c.lane + c.badge));
+  ctx.font = "800 13px " + UI_FONT;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(8,11,14,0.85)";
+  ctx.strokeText(c.num, 0, 0);
+  ctx.fillStyle = c.color;
+  ctx.fillText(c.num, 0, 0);
+  ctx.restore();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/* ── Časomíra uprostřed okruhu ────────────────────────────────────────── */
+function drawOverlay() {
+  const leader = CARS[1].d >= CARS[0].d ? CARS[1] : CARS[0];
+  const lap = Math.min(LAPS, Math.floor(leader.d * M_PER_PX / LAP_M) + 1);
+  const gapLaps = (CARS[1].d - CARS[0].d) * M_PER_PX / LAP_M;
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  ctx.fillStyle = "#64717c";
+  ctx.font = "600 11px ui-monospace, monospace";
+  ctx.letterSpacing = "2px";
+  ctx.fillText("KOLO", CX, CY - 46);
+  ctx.letterSpacing = "0px";
+
+  ctx.fillStyle = "#e9eff3";
+  ctx.font = "800 62px " + UI_FONT;
+  ctx.fillText(lap + " / " + LAPS, CX, CY + 12);
+
+  // dělicí linka
+  ctx.fillStyle = "#2a343c";
+  ctx.fillRect(CX - 90, CY + 30, 180, 1);
+
+  ctx.fillStyle = "#ff7a3d";
+  ctx.font = "800 22px " + UI_FONT;
+  ctx.fillText("17 Pro vede o " + cz(gapLaps, 2) + " kola", CX, CY + 60);
+
+  ctx.fillStyle = "#64717c";
+  ctx.font = "600 14px ui-monospace, monospace";
+  ctx.fillText(fmtTime(raceT), CX, CY + 84);
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+function fmtTime(s) {
+  const m = Math.floor(s / 60);
+  const r = s - m * 60;
+  return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1).replace(".", ",");
+}
+
+/* ── Smyčka ───────────────────────────────────────────────────────────── */
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!last) { last = now; return; }
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.05) dt = 0.05;
+
+  if (running && !finished) {
+    let rem = dt * speed;
+    while (rem > 0 && !finished) { const q = Math.min(rem, 1 / 120); step(q); rem -= q; }
+  }
+
+  ctx.drawImage(bg, 0, 0, W, H);
+  for (const c of CARS) drawCar(c);
+  drawOverlay();
+
+  hudT += dt;
+  if (hudT > 0.1) { hudT = 0; updateHud(); }
+}
+
+function updateHud() {
+  for (const c of CARS) {
+    const m = c.d * M_PER_PX;
+    const laps = m / LAP_M;
+    const q = s => c.el.querySelector('[data-f="' + s + '"]');
+    q("lap").textContent = Math.min(LAPS, Math.floor(laps) + (finished ? 0 : 1)) + " / " + LAPS;
+    q("dist").textContent = m < 1000 ? cz(Math.round(m)) + " m" : cz(m / 1000, 2) + " km";
+    q("spd").textContent = c.kmh;
+    q("prog").style.width = Math.min(100, laps / LAPS * 100) + "%";
+  }
+}
+
+/* ── Cíl ──────────────────────────────────────────────────────────────── */
+function finish() {
+  finished = true;
+  const [A, B] = CARS;
+  const rows = [
+    ["Kola", cz(A.d * M_PER_PX / LAP_M, 2), cz(B.d * M_PER_PX / LAP_M, 2)],
+    ["Ujetá vzdálenost", cz(A.d * M_PER_PX / 1000, 2) + " km", cz(B.d * M_PER_PX / 1000, 2) + " km"],
+    ["Průměrná rychlost", cz(A.d * M_PER_PX / 1000 / (raceT / 3600)) + " km/h",
+                          cz(B.d * M_PER_PX / 1000 / (raceT / 3600)) + " km/h"],
+    ["Čas závodu", fmtTime(raceT), fmtTime(raceT)]
+  ];
+  document.getElementById("rTable").innerHTML =
+    '<div class="rh"></div><div class="rh num">15 Pro</div><div class="rh num">17 Pro</div>' +
+    rows.map(r => '<div>' + r[0] + '</div><div class="num va">' + r[1] + '</div><div class="num vb">' + r[2] + '</div>').join("");
+
+  const gap = (B.d - A.d) * M_PER_PX / LAP_M;
+  document.getElementById("rTitle").innerHTML =
+    '<span>iPhone 17 Pro</span> vyhrál o ' + cz(gap, 1) + ' kola';
+  document.getElementById("rNote").innerHTML =
+    'Než 17 Pro dokončil deset kol, 15 Pro jich stihl jen <b>' + cz(A.d * M_PER_PX / LAP_M, 2) +
+    '</b>. Poměr průměrných rychlostí je <b>' + cz(RATIO, 2) + '×</b> — přesně poměr jejich výkonu.';
+  document.getElementById("result").classList.add("show");
+  updateHud();
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   5. TABULKA INDEXU
+   ════════════════════════════════════════════════════════════════════════ */
+document.getElementById("idx").innerHTML =
+  '<div class="idx-row h"><span>Benchmark</span><span style="text-align:right">15 Pro → 17 Pro</span><span style="text-align:right">Poměr</span></div>' +
+  BENCH.map(x =>
+    '<div class="idx-row"><div class="idx-name"><b>' + x.k + '</b><br>' +
+    '<span style="color:var(--dim2);font-size:12px;font-family:var(--mono)">' + x.s + '</span></div>' +
+    '<div class="idx-vals">' + cz(x.a) + ' → ' + cz(x.b) + '</div>' +
+    '<div class="idx-r">' + cz(x.b / x.a, 2) + '×</div></div>'
+  ).join("") +
+  '<div class="idx-row total"><div class="idx-name"><b>Výkonový index</b><br>' +
+  '<span style="color:var(--dim2);font-size:12px;font-family:var(--mono)">geometrický průměr → rychlost auta</span></div>' +
+  '<div class="idx-vals">100 → ' + SPEED_B + ' km/h</div>' +
+  '<div class="idx-r">' + cz(RATIO, 2) + '×</div></div>';
+
+/* ════════════════════════════════════════════════════════════════════════
+   6. OVLÁDÁNÍ
+   ════════════════════════════════════════════════════════════════════════ */
+const btnPlay = document.getElementById("btnPlay");
+btnPlay.addEventListener("click", () => {
+  if (finished) { reset(); return; }
+  running = !running;
+  btnPlay.textContent = running ? "Pauza" : "Pokračovat";
+});
+document.getElementById("btnReset").addEventListener("click", reset);
+document.getElementById("btnAgain").addEventListener("click", reset);
+for (const b of document.querySelectorAll("[data-speed]")) {
+  b.addEventListener("click", () => {
+    speed = +b.dataset.speed;
+    for (const o of document.querySelectorAll("[data-speed]")) o.setAttribute("aria-pressed", String(o === b));
+  });
+}
+
+updateHud();
+requestAnimationFrame(frame);
+</script>
